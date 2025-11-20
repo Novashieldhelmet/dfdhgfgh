@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrintShop Pro - Chat & Gacha</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' },
+                        gacha: { 100: '#fce7f3', 500: '#ec4899', 600: '#db2777' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .wheel-pointer { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <div id="toast-container" class="fixed top-5 right-5 z-[9999] flex flex-col gap-2"></div>
+
+    <!-- AUTH SCREEN -->
+    <div id="auth-screen" class="fixed inset-0 z-50 bg-white flex flex-col md:flex-row fade-in">
+        <div class="hidden md:flex md:w-1/2 bg-brand-600 justify-center items-center relative overflow-hidden">
+            <div class="relative z-10 text-white text-center p-10">
+                <i class="fa-solid fa-print text-6xl mb-4"></i>
+                <h1 class="text-4xl font-bold">PrintShop Pro</h1>
+                <p class="text-brand-100 mt-2">Hệ thống In ấn - Chat Hỗ trợ - Gacha</p>
+            </div>
+        </div>
+        <div class="w-full md:w-1/2 flex items-center justify-center p-6">
+            <div class="w-full max-w-md">
+                <h2 id="auth-title" class="text-2xl font-bold mb-6 text-center">Đăng nhập</h2>
+                <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                    <input type="text" id="inp-name" class="hidden w-full p-3 border rounded-lg bg-slate-50" placeholder="Họ tên">
+                    <input type="email" id="inp-email" required class="w-full p-3 border rounded-lg bg-slate-50" placeholder="Email">
+                    <input type="password" id="inp-password" required class="w-full p-3 border rounded-lg bg-slate-50" placeholder="Mật khẩu">
+                    <p id="auth-error" class="text-red-500 text-sm hidden"></p>
+                    <button type="submit" id="btn-auth" class="w-full bg-brand-600 text-white py-3 rounded-lg font-bold">Đăng Nhập</button>
+                </form>
+                <div class="mt-4 text-center">
+                    <button onclick="toggleAuthMode()" id="btn-toggle-auth" class="text-brand-600 text-sm font-medium hover:underline">Chưa có tài khoản? Đăng ký ngay</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="main-app" class="flex-1 flex hidden h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col z-10">
+            <div class="p-6 flex items-center gap-2 text-brand-700 font-bold text-xl border-b">
+                <i class="fa-solid fa-print"></i> PrintShop
+            </div>
+            <div class="flex-1 p-4 space-y-1 overflow-y-auto">
+                <!-- MENU USER -->
+                <div id="menu-user" class="hidden space-y-1">
+                    <button onclick="switchTab('user-home')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-plus-circle"></i> Đặt in mới
+                    </button>
+                    <button onclick="switchTab('user-orders')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-list"></i> Đơn hàng của tôi
+                    </button>
+                    <button onclick="switchTab('user-gacha')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-pink-50 text-pink-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-gift"></i> Gacha May Mắn
+                    </button>
+                </div>
+                <!-- MENU ADMIN -->
+                <div id="menu-admin" class="hidden space-y-1">
+                    <div class="px-4 py-2 text-xs font-bold text-slate-400 uppercase">Quản lý</div>
+                    <button onclick="switchTab('admin-orders')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-clipboard-list"></i> Đơn hàng
+                    </button>
+                    <button onclick="switchTab('admin-chat')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-comments"></i> Hỗ trợ khách hàng
+                    </button>
+                    <button onclick="switchTab('admin-vouchers')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-ticket"></i> Mã giảm giá
+                    </button>
+                    <button onclick="switchTab('admin-gacha')" class="menu-item w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-gamepad"></i> Cấu hình Gacha
+                    </button>
+                </div>
+            </div>
+            <div class="p-4 border-t">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center font-bold">
+                        <i class="fa-regular fa-user"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <p id="display-name" class="text-sm font-bold truncate">User</p>
+                        <p id="display-role" class="text-xs text-slate-500">Thành viên</p>
+                    </div>
+                </div>
+                <button onclick="handleLogout()" class="w-full py-2 text-xs text-red-500 border border-red-200 rounded hover:bg-red-50">Đăng xuất</button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-slate-50 relative">
+            <div class="flex-1 overflow-y-auto p-4 md:p-8 relative">
+                
+                <!-- USER: HOME -->
+                <div id="view-user-home" class="view-section max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-sm hidden fade-in">
+                    <h2 class="text-2xl font-bold mb-6 text-slate-800">Đặt in tài liệu</h2>
+                    <form onsubmit="handleCreateOrder(event)" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Link Drive / Tài liệu <span class="text-red-500">*</span></label>
+                            <input type="url" id="order-link" required class="w-full p-3 border rounded-lg bg-slate-50 outline-none focus:ring-2 focus:ring-brand-500" placeholder="https://drive.google.com/...">
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Mã giảm giá</label>
+                                <input type="text" id="order-voucher" class="w-full p-3 border rounded-lg bg-slate-50 uppercase" placeholder="SALE50">
+                            </div>
+                             <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Ghi chú</label>
+                                <input type="text" id="order-note" class="w-full p-3 border rounded-lg bg-slate-50" placeholder="VD: In 2 mặt...">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-brand-600 text-white py-4 rounded-xl font-bold hover:bg-brand-700 shadow-lg shadow-brand-500/20">Gửi Yêu Cầu Báo Giá</button>
+                    </form>
+                </div>
+
+                <!-- USER: ORDERS -->
+                <div id="view-user-orders" class="view-section max-w-5xl mx-auto hidden fade-in">
+                    <h2 class="text-2xl font-bold mb-6">Đơn hàng của tôi</h2>
+                    <div id="user-orders-list" class="space-y-4"></div>
+                </div>
+
+                <!-- USER: GACHA -->
+                <div id="view-user-gacha" class="view-section max-w-xl mx-auto hidden fade-in text-center">
+                    <h2 class="text-3xl font-bold text-gacha-600 mb-2">Vòng Quay May Mắn</h2>
+                    <p class="text-slate-500 mb-8">Thử vận may - Nhận mã giảm giá!</p>
+                    <div class="relative w-64 h-64 mx-auto mb-8">
+                        <div id="gacha-wheel" class="w-full h-full rounded-full border-8 border-gacha-500 bg-[conic-gradient(#ec4899_0deg_90deg,#f472b6_90deg_180deg,#ec4899_180deg_270deg,#f472b6_270deg_360deg)] transition-transform duration-[3000ms] ease-out"></div>
+                        <div class="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-10 bg-yellow-400 wheel-pointer z-10 shadow-md"></div>
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-inner">
+                            <i class="fa-solid fa-star text-yellow-400 text-2xl"></i>
+                        </div>
+                    </div>
+                    <button id="btn-spin" onclick="handleSpinGacha()" class="bg-gacha-600 text-white px-10 py-3 rounded-full font-bold text-lg shadow-lg shadow-pink-500/30 hover:scale-105 transition">QUAY NGAY</button>
+                    <p id="gacha-result" class="mt-6 font-bold text-xl h-8"></p>
+                </div>
+
+                <!-- ADMIN: ORDERS -->
+                <div id="view-admin-orders" class="view-section max-w-6xl mx-auto hidden fade-in">
+                    <h2 class="text-2xl font-bold mb-6 text-slate-800">Quản lý Đơn hàng</h2>
+                    <div id="admin-orders-list" class="grid gap-6"></div>
+                </div>
+
+                <!-- ADMIN: CHAT -->
+                <div id="view-admin-chat" class="view-section max-w-6xl mx-auto hidden fade-in h-[80vh]">
+                    <h2 class="text-2xl font-bold mb-4">Hỗ trợ khách hàng</h2>
+                    <div class="bg-white border rounded-xl shadow-sm flex h-full overflow-hidden">
+                        <!-- Chat List -->
+                        <div class="w-1/3 border-r bg-slate-50 flex flex-col">
+                            <div class="p-4 border-b font-bold text-slate-600">Danh sách khách hàng</div>
+                            <div id="admin-chat-list" class="flex-1 overflow-y-auto">
+                                <!-- List items injected here -->
+                            </div>
+                        </div>
+                        <!-- Chat Box -->
+                        <div class="w-2/3 flex flex-col bg-white" id="admin-chat-area">
+                            <div class="p-4 border-b flex justify-between items-center bg-slate-50 h-14">
+                                <span id="admin-chat-header" class="font-bold text-brand-700">Chọn một khách hàng để chat</span>
+                            </div>
+                            <div id="admin-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50">
+                                <div class="text-center text-slate-400 mt-10">Chưa chọn cuộc hội thoại nào</div>
+                            </div>
+                            <form onsubmit="sendAdminChat(event)" class="p-3 border-t flex gap-2 hidden" id="admin-chat-form">
+                                <input id="admin-chat-input" type="text" class="flex-1 p-2 border rounded-lg" placeholder="Nhập tin nhắn...">
+                                <button type="submit" class="bg-brand-600 text-white p-2 px-4 rounded-lg"><i class="fa-solid fa-paper-plane"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ADMIN: VOUCHERS -->
+                <div id="view-admin-vouchers" class="view-section max-w-4xl mx-auto hidden fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold">Mã Giảm Giá</h2>
+                        <button onclick="document.getElementById('form-voucher-create').classList.toggle('hidden')" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">+ Tạo Mã</button>
+                    </div>
+                    <div id="form-voucher-create" class="bg-white p-6 rounded-xl shadow-sm mb-6 hidden border border-green-100">
+                        <form onsubmit="handleCreateVoucher(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <input type="text" id="v-code" required class="p-2 border rounded uppercase" placeholder="Mã (VD: TET2025)">
+                            <select id="v-type" class="p-2 border rounded"><option value="percent">Giảm %</option><option value="fixed">Trừ tiền</option><option value="freeship">Free Ship</option></select>
+                            <input type="number" id="v-value" required class="p-2 border rounded" placeholder="Giá trị">
+                            <input type="number" id="v-qty" required class="p-2 border rounded" placeholder="Số lượng">
+                            <button type="submit" class="md:col-span-4 bg-green-600 text-white py-2 rounded font-bold">Lưu</button>
+                        </form>
+                    </div>
+                    <div class="bg-white rounded-xl shadow overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-100 text-xs uppercase text-slate-500">
+                                <tr><th class="p-4">Mã</th><th class="p-4">Loại</th><th class="p-4">Giá trị</th><th class="p-4">Còn lại</th><th class="p-4 text-right">Xóa</th></tr>
+                            </thead>
+                            <tbody id="voucher-list"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ADMIN: GACHA CONFIG -->
+                <div id="view-admin-gacha" class="view-section max-w-4xl mx-auto hidden fade-in">
+                    <h2 class="text-2xl font-bold mb-6">Cấu hình Gacha</h2>
+                    <div class="bg-white p-6 rounded-xl shadow-sm">
+                        <p class="mb-4 text-sm text-slate-500 bg-blue-50 p-2 rounded">Nhập danh sách phần thưởng. Tổng tỷ lệ nên là 100. Để trống mã code nếu là ô "Chúc may mắn".</p>
+                        <div id="gacha-config-container" class="space-y-3">
+                            <!-- Config rows injected here -->
+                        </div>
+                        <button onclick="addGachaItemRow()" class="mt-3 text-sm text-brand-600 font-bold hover:underline">+ Thêm phần thưởng</button>
+                        <hr class="my-4">
+                        <button onclick="saveGachaSettings()" class="bg-brand-600 text-white px-6 py-2 rounded font-bold shadow hover:bg-brand-700">Lưu Cấu Hình</button>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- USER CHAT WIDGET -->
+    <div id="chat-widget" class="fixed bottom-6 right-6 z-50 hidden">
+        <div id="chat-box" class="hidden bg-white w-80 h-96 shadow-2xl rounded-2xl flex flex-col overflow-hidden mb-4 border border-slate-200 slide-up">
+            <div class="bg-brand-600 p-4 text-white font-bold flex justify-between items-center">
+                <span><i class="fa-solid fa-headset mr-2"></i> Hỗ trợ</span>
+                <button onclick="toggleChat()" class="hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto bg-slate-50 space-y-3 text-sm"></div>
+            <form onsubmit="sendUserChat(event)" class="p-2 border-t bg-white flex gap-2">
+                <input id="chat-input" type="text" class="flex-1 p-2 border rounded-lg text-sm outline-none" placeholder="Nhập tin nhắn...">
+                <button type="submit" class="bg-brand-600 text-white p-2 rounded-lg"><i class="fa-solid fa-paper-plane"></i></button>
+            </form>
+        </div>
+        <button onclick="toggleChat()" class="w-14 h-14 bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center text-2xl hover:bg-brand-700 transition transform hover:scale-110">
+            <i class="fa-regular fa-comment-dots"></i>
+        </button>
+    </div>
+
+    <!-- PAYMENT MODAL -->
+    <div id="payment-modal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] hidden flex items-center justify-center fade-in">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md relative m-4">
+            <button onclick="closePaymentModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h3 class="text-xl font-bold mb-4 text-center">Thanh Toán Đơn Hàng</h3>
+            <div class="flex gap-2 mb-6 bg-slate-100 p-1 rounded-lg">
+                <button onclick="setPaymentMethod('transfer')" id="btn-pay-transfer" class="flex-1 py-2 rounded-md font-bold text-sm bg-white shadow-sm text-brand-600">Chuyển khoản QR</button>
+                <button onclick="setPaymentMethod('cod')" id="btn-pay-cod" class="flex-1 py-2 rounded-md font-bold text-sm text-slate-500">COD (Tiền mặt)</button>
+            </div>
+            <div id="pay-content-transfer" class="text-center">
+                <img id="qr-image" src="" class="w-48 h-48 mx-auto border-2 border-brand-100 rounded-lg mb-3 p-2" alt="QR Code">
+                <p class="font-mono font-bold text-lg text-slate-800" id="qr-amount"></p>
+                <p class="text-xs text-slate-400 mt-2">Nội dung: <span id="qr-content" class="font-bold"></span></p>
+            </div>
+            <div id="pay-content-cod" class="hidden text-center py-8">
+                <i class="fa-solid fa-truck-fast text-5xl text-slate-300 mb-4"></i>
+                <p class="text-slate-700 font-medium">Bạn sẽ thanh toán cho shipper khi nhận hàng.</p>
+            </div>
+            <button onclick="confirmPayment()" class="w-full mt-6 bg-brand-600 text-white py-3 rounded-xl font-bold hover:bg-brand-700">Xác nhận đã thanh toán / Đặt hàng</button>
+        </div>
+    </div>
+
+    <script type="module">
+        // CONFIG - DÁN CONFIG CỦA BẠN VÀO ĐÂY
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, where, orderBy, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp, getDoc, setDoc, getDocs ,writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // --- THAY THẾ CONFIG ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAJasDp1jt-1WpmWcdSO7CMmm4XyOEdlxs",
+  authDomain: "vinhprintshop.firebaseapp.com",
+  projectId: "vinhprintshop",
+  storageBucket: "vinhprintshop.firebasestorage.app",
+  messagingSenderId: "210161218724",
+  appId: "1:210161218724:web:d60b386d4cc814b5b46231",
+  measurementId: "G-NJX87GF0NH"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Global Vars
+        const ADMIN_EMAIL = "phuvinhtrannguyen@gmail.com";
+        let currentUser = null;
+        let activeChatUserId = null; // Admin currently chatting with this user ID
+
+        // ========================
+        // NAVIGATION & AUTH
+        // ========================
+        let isLogin = true;
+        window.toggleAuthMode = () => {
+            isLogin = !isLogin;
+            document.getElementById('auth-title').innerText = isLogin ? "Đăng nhập" : "Đăng ký tài khoản";
+            document.getElementById('inp-name').classList.toggle('hidden');
+            document.getElementById('btn-auth').innerText = isLogin ? "Đăng Nhập" : "Đăng Ký";
+            document.getElementById('btn-toggle-auth').innerText = isLogin ? "Chưa có tài khoản? Đăng ký ngay" : "Đã có tài khoản? Đăng nhập";
+        };
+
+        window.switchTab = (tabId) => {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            const authScreen = document.getElementById('auth-screen');
+            const mainApp = document.getElementById('main-app');
+            const menuUser = document.getElementById('menu-user');
+            const menuAdmin = document.getElementById('menu-admin');
+            const chatWidget = document.getElementById('chat-widget');
+
+            if (user) {
+                authScreen.classList.add('hidden');
+                mainApp.classList.remove('hidden');
+                document.getElementById('display-name').innerText = user.displayName || user.email;
+                
+                if (user.email === ADMIN_EMAIL) {
+                    document.getElementById('display-role').innerText = "Quản trị viên";
+                    menuAdmin.classList.remove('hidden');
+                    menuUser.classList.add('hidden');
+                    chatWidget.classList.add('hidden'); // Admin has own chat view
+                    
+                    switchTab('admin-orders');
+                    initAdminOrders();
+                    initAdminVouchers();
+                    initAdminGacha();
+                    initAdminChatList();
+                } else {
+                    document.getElementById('display-role').innerText = "Thành viên";
+                    menuAdmin.classList.add('hidden');
+                    menuUser.classList.remove('hidden');
+                    chatWidget.classList.remove('hidden');
+                    
+                    switchTab('user-home');
+                    initUserOrders(user.uid);
+                    initUserChat(user.uid);
+                }
+            } else {
+                authScreen.classList.remove('hidden');
+                mainApp.classList.add('hidden');
+                chatWidget.classList.add('hidden');
+            }
+        });
+
+        window.handleAuthSubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('inp-email').value;
+            const pass = document.getElementById('inp-password').value;
+            const name = document.getElementById('inp-name').value;
+            const err = document.getElementById('auth-error');
+            err.classList.add('hidden');
+
+            try {
+                if (isLogin) {
+                    await signInWithEmailAndPassword(auth, email, pass);
+                } else {
+                    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+                    if(name) await updateProfile(cred.user, { displayName: name });
+                    await setDoc(doc(db, "users", cred.user.uid), { lastGachaDate: null });
+                }
+                showToast("Thành công!");
+            } catch (e) {
+                err.innerText = e.message;
+                err.classList.remove('hidden');
+            }
+        };
+        window.handleLogout = () => signOut(auth);
+
+        // ========================
+        // GACHA SYSTEM (FIXED & DYNAMIC)
+        // ========================
+        
+        // Admin: Load Gacha Config
+        function initAdminGacha() {
+            // Load config from Firestore doc 'config/gacha'
+            onSnapshot(doc(db, "config", "gacha"), (docSnap) => {
+                const container = document.getElementById('gacha-config-container');
+                container.innerHTML = "";
+                
+                let items = [];
+                if (docSnap.exists()) {
+                    items = docSnap.data().items || [];
+                } else {
+                    // Defaults
+                    items = [
+                        { name: "Voucher 5%", percent: 20, code: "SALE5" },
+                        { name: "Chúc may mắn", percent: 80, code: "" }
+                    ];
+                }
+
+                items.forEach((item, index) => {
+                    container.innerHTML += `
+                        <div class="flex gap-2 items-center gacha-row bg-slate-50 p-2 rounded">
+                            <span class="text-slate-400 w-6 text-center font-bold">${index+1}</span>
+                            <input type="text" class="g-name p-2 border rounded w-1/3 text-sm" placeholder="Tên quà" value="${item.name}">
+                            <input type="number" class="g-percent p-2 border rounded w-20 text-sm" placeholder="%" value="${item.percent}">
+                            <input type="text" class="g-code p-2 border rounded flex-1 text-sm uppercase" placeholder="Mã code (để trống nếu trượt)" value="${item.code || ''}">
+                            <button onclick="this.parentElement.remove()" class="text-red-500 px-2"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        window.addGachaItemRow = () => {
+            const container = document.getElementById('gacha-config-container');
+            container.innerHTML += `
+                <div class="flex gap-2 items-center gacha-row bg-slate-50 p-2 rounded fade-in">
+                    <span class="text-slate-400 w-6 text-center font-bold">#</span>
+                    <input type="text" class="g-name p-2 border rounded w-1/3 text-sm" placeholder="Tên quà">
+                    <input type="number" class="g-percent p-2 border rounded w-20 text-sm" placeholder="%">
+                    <input type="text" class="g-code p-2 border rounded flex-1 text-sm uppercase" placeholder="Mã code">
+                    <button onclick="this.parentElement.remove()" class="text-red-500 px-2"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `;
+        };
+
+        window.saveGachaSettings = async () => {
+            const rows = document.querySelectorAll('.gacha-row');
+            const items = [];
+            let totalPercent = 0;
+            rows.forEach(row => {
+                const name = row.querySelector('.g-name').value;
+                const percent = Number(row.querySelector('.g-percent').value);
+                const code = row.querySelector('.g-code').value.trim().toUpperCase();
+                if (name && percent) {
+                    items.push({ name, percent, code });
+                    totalPercent += percent;
+                }
+            });
+
+            if (Math.abs(totalPercent - 100) > 1) {
+                return showToast(`Tổng tỷ lệ hiện là ${totalPercent}%. Hãy chỉnh về 100%.`, 'error');
+            }
+
+            await setDoc(doc(db, "config", "gacha"), { items });
+            showToast("Đã lưu cấu hình Gacha!");
+        };
+
+        // User: Spin Gacha (Uses Firestore Config)
+        window.handleSpinGacha = async () => {
+            const btn = document.getElementById('btn-spin');
+            const res = document.getElementById('gacha-result');
+            const userRef = doc(db, "users", currentUser.uid);
+            
+            const userSnap = await getDoc(userRef);
+            const userData = userSnap.exists() ? userSnap.data() : {};
+            const today = new Date().toDateString();
+
+            if (userData.lastGachaDate === today) {
+                res.innerText = "Hôm nay bạn đã quay rồi!";
+                res.className = "mt-6 font-bold text-xl h-8 text-red-500";
+                return;
+            }
+
+            // Fetch config
+            const configSnap = await getDoc(doc(db, "config", "gacha"));
+            const items = configSnap.exists() ? configSnap.data().items : [{name:"Chúc may mắn", percent:100, code:""}];
+
+            // Weighted Random Algorithm
+            let random = Math.random() * 100;
+            let selectedItem = items[items.length - 1];
+            let currentSum = 0;
+            for (let item of items) {
+                currentSum += item.percent;
+                if (random <= currentSum) {
+                    selectedItem = item;
+                    break;
+                }
+            }
+
+            // Animation
+            btn.disabled = true;
+            const wheel = document.getElementById('gacha-wheel');
+            const deg = Math.floor(5000 + Math.random() * 5000);
+            wheel.style.transform = `rotate(${deg}deg)`;
+
+            setTimeout(async () => {
+                res.innerText = selectedItem.code ? `Trúng: ${selectedItem.name} (Mã: ${selectedItem.code})` : "Chúc bạn may mắn lần sau!";
+                res.className = selectedItem.code ? "mt-6 font-bold text-xl h-8 text-green-600" : "mt-6 font-bold text-xl h-8 text-slate-500";
+                btn.disabled = false;
+                await updateDoc(userRef, { lastGachaDate: today });
+            }, 3000);
+        };
+
+        // ========================
+        // CHAT SYSTEM (REALTIME 2-WAY)
+        // ========================
+        
+        // User: Chat Logic
+        window.toggleChat = () => document.getElementById('chat-box').classList.toggle('hidden');
+
+        function initUserChat(uid) {
+            // Listen to messages in subcollection
+            const chatRef = collection(db, "chats", uid, "messages");
+            const q = query(chatRef, orderBy("createdAt", "asc"));
+
+            onSnapshot(q, (snapshot) => {
+                const div = document.getElementById('chat-messages');
+                div.innerHTML = '<div class="bg-blue-100 text-blue-800 p-2 rounded-lg rounded-tl-none self-start max-w-[80%]">Xin chào! Shop có thể giúp gì cho bạn?</div>';
+                
+                snapshot.forEach(d => {
+                    const m = d.data();
+                    const isMe = m.sender === 'user';
+                    const cls = isMe ? "bg-brand-600 text-white self-end rounded-tr-none" : "bg-slate-200 text-slate-800 self-start rounded-tl-none";
+                    div.innerHTML += `<div class="${cls} p-2 rounded-lg max-w-[80%] break-words text-xs">${m.text}</div>`;
+                });
+                div.scrollTop = div.scrollHeight;
+            });
+        }
+
+        window.sendUserChat = async (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('chat-input');
+            const text = inp.value.trim();
+            if(!text) return;
+            
+            const uid = currentUser.uid;
+            const batch = writeBatch(db); // Use batch for atomic updates
+
+            // 1. Add message to subcollection
+            const msgRef = doc(collection(db, "chats", uid, "messages"));
+            batch.set(msgRef, {
+                text: text,
+                sender: 'user',
+                createdAt: serverTimestamp()
+            });
+
+            // 2. Update parent doc (for Admin List)
+            const chatDocRef = doc(db, "chats", uid);
+            batch.set(chatDocRef, {
+                userEmail: currentUser.email,
+                lastMessage: text,
+                lastMessageTime: serverTimestamp(),
+                userId: uid
+            }, { merge: true });
+
+            await batch.commit();
+            inp.value = "";
+        };
+
+        // Admin: Chat Logic
+        function initAdminChatList() {
+            // Listen to 'chats' collection (parent docs)
+            const q = query(collection(db, "chats"), orderBy("lastMessageTime", "desc"));
+            
+            onSnapshot(q, (snapshot) => {
+                const list = document.getElementById('admin-chat-list');
+                list.innerHTML = "";
+                
+                if (snapshot.empty) {
+                    list.innerHTML = '<div class="p-4 text-slate-400 text-sm text-center">Chưa có tin nhắn</div>';
+                    return;
+                }
+
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    const isActive = activeChatUserId === docSnap.id;
+                    const bgClass = isActive ? "bg-brand-50 border-l-4 border-brand-600" : "hover:bg-slate-50 border-l-4 border-transparent";
+                    
+                    // Time format
+                    let timeStr = "";
+                    if(data.lastMessageTime) {
+                        const d = data.lastMessageTime.toDate();
+                        timeStr = `${d.getHours()}:${d.getMinutes() < 10 ? '0'+d.getMinutes() : d.getMinutes()}`;
+                    }
+
+                    list.innerHTML += `
+                        <div onclick="openAdminChat('${docSnap.id}', '${data.userEmail}')" class="p-3 border-b cursor-pointer transition ${bgClass}">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-sm text-slate-800 truncate w-32" title="${data.userEmail}">${data.userEmail}</span>
+                                <span class="text-[10px] text-slate-400">${timeStr}</span>
+                            </div>
+                            <div class="text-xs text-slate-500 truncate mt-1">${data.lastMessage || '...'}</div>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        let adminChatUnsub = null;
+        window.openAdminChat = (userId, userEmail) => {
+            activeChatUserId = userId;
+            document.getElementById('admin-chat-header').innerText = `Chat với: ${userEmail}`;
+            document.getElementById('admin-chat-form').classList.remove('hidden');
+            
+            // Highlight active item logic (re-render list to apply styles, simplistic approach)
+            // In real app, just toggle class. Since listener is fast, it might flicker, but ok for demo.
+            
+            if (adminChatUnsub) adminChatUnsub();
+
+            const q = query(collection(db, "chats", userId, "messages"), orderBy("createdAt", "asc"));
+            adminChatUnsub = onSnapshot(q, (snap) => {
+                const div = document.getElementById('admin-chat-messages');
+                div.innerHTML = "";
+                snap.forEach(d => {
+                    const m = d.data();
+                    const isUser = m.sender === 'user';
+                    const cls = !isUser ? "bg-brand-600 text-white self-end rounded-tr-none" : "bg-white border border-slate-200 text-slate-800 self-start rounded-tl-none";
+                    div.innerHTML += `<div class="${cls} p-2 rounded-lg max-w-[80%] text-sm break-words">${m.text}</div>`;
+                });
+                div.scrollTop = div.scrollHeight;
+            });
+        };
+
+        window.sendAdminChat = async (e) => {
+            e.preventDefault();
+            if (!activeChatUserId) return;
+            const inp = document.getElementById('admin-chat-input');
+            const text = inp.value.trim();
+            if (!text) return;
+
+            const batch = writeBatch(db);
+            // 1. Add msg
+            const msgRef = doc(collection(db, "chats", activeChatUserId, "messages"));
+            batch.set(msgRef, {
+                text: text,
+                sender: 'admin', // Mark as admin
+                createdAt: serverTimestamp()
+            });
+            // 2. Update Parent
+            const parentRef = doc(db, "chats", activeChatUserId);
+            batch.update(parentRef, {
+                lastMessage: `Admin: ${text}`,
+                lastMessageTime: serverTimestamp()
+            });
+
+            await batch.commit();
+            inp.value = "";
+        };
+
+
+        // ========================
+        // OTHER LOGIC (ORDERS, VOUCHERS - KEEP SAME)
+        // ========================
+        // (Phần này giữ nguyên như bản V3 nhưng đã lược gọn để tập trung vào tính năng mới)
+        
+        let currentPaymentOrderId = null;
+        let paymentMethod = 'transfer';
+        const BANK_INFO = { bin: "970422", accountNo: "1047262114", accountName: "TRAN NGUYEN PHU VINH" };
+
+        window.handleCreateOrder = async (e) => {
+            e.preventDefault();
+            try {
+                await addDoc(collection(db, "orders"), {
+                    userId: currentUser.uid,
+                    userEmail: currentUser.email,
+                    driveLink: document.getElementById('order-link').value,
+                    userNote: document.getElementById('order-note').value,
+                    appliedCode: document.getElementById('order-voucher').value.trim().toUpperCase() || null,
+                    status: 'pending_quote',
+                    printPrice: 0, shipPrice: 0, discountAmount: 0, totalPrice: 0,
+                    createdAt: serverTimestamp()
+                });
+                showToast("Gửi đơn thành công!");
+                e.target.reset();
+                switchTab('user-orders');
+            } catch (error) { showToast(error.message, 'error'); }
+        };
+
+        function initUserOrders(uid) {
+            onSnapshot(query(collection(db, "orders"), where("userId", "==", uid), orderBy("createdAt", "desc")), (snap) => {
+                const div = document.getElementById('user-orders-list');
+                div.innerHTML = "";
+                snap.forEach(d => {
+                    const o = d.data();
+                    const total = new Intl.NumberFormat('vi-VN', {style:'currency', currency:'VND'}).format(o.totalPrice);
+                    div.innerHTML += `
+                        <div class="bg-white p-4 rounded shadow border border-slate-100">
+                            <div class="flex justify-between">
+                                <span class="font-bold">#${d.id.slice(0,6)}</span>
+                                <span class="text-xs font-bold px-2 py-1 bg-slate-100 rounded">${o.status}</span>
+                            </div>
+                            <div class="text-sm mt-2 text-slate-500">Link: <a href="${o.driveLink}" class="text-blue-500">Mở file</a></div>
+                            <div class="flex justify-between mt-3 pt-3 border-t">
+                                <span class="font-bold text-brand-600 text-lg">${total}</span>
+                                ${o.status === 'pending_payment' ? `<button onclick="openPaymentModal('${d.id}', ${o.totalPrice})" class="bg-brand-600 text-white px-3 py-1 rounded text-xs font-bold">Thanh toán</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        function initAdminOrders() {
+            onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), (snap) => {
+                const div = document.getElementById('admin-orders-list');
+                div.innerHTML = "";
+                snap.forEach(d => {
+                    const o = d.data();
+                    const id = d.id;
+                    div.innerHTML += `
+                        <div class="bg-white p-4 rounded shadow border border-slate-200 text-sm">
+                            <div class="font-bold mb-2 flex justify-between">
+                                <span>${o.userEmail}</span>
+                                <span class="bg-slate-100 px-2 rounded text-xs">${o.status}</span>
+                            </div>
+                            <div class="mb-2"><a href="${o.driveLink}" target="_blank" class="text-blue-600 underline">File khách</a> | Note: ${o.userNote}</div>
+                            <div class="bg-slate-50 p-2 rounded grid grid-cols-3 gap-2">
+                                <input type="number" id="p-${id}" value="${o.printPrice}" placeholder="In" class="border p-1">
+                                <input type="number" id="s-${id}" value="${o.shipPrice}" placeholder="Ship" class="border p-1">
+                                <button onclick="adminUpdateQuote('${id}', '${o.appliedCode}')" class="bg-blue-600 text-white rounded">Lưu giá</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+        }
+        
+        // TÌM và THAY THẾ hàm window.adminUpdateQuote cũ bằng đoạn này:
+
+window.adminUpdateQuote = async (id, codeString) => {
+    // 1. Hiện thông báo đang xử lý để biết nút đã nhận lệnh
+    console.log("Đang cập nhật đơn hàng:", id);
+    
+    try {
+        // Lấy giá trị từ ô nhập liệu
+        const pInput = document.getElementById(`p-${id}`).value;
+        const sInput = document.getElementById(`s-${id}`).value;
+
+        // Chuyển đổi sang số (Loại bỏ các ký tự không phải số để tránh lỗi NaN)
+        const p = Number(pInput) || 0;
+        const s = Number(sInput) || 0;
+
+        let disc = 0;
+
+        // 2. Xử lý mã giảm giá (kiểm tra kỹ hơn để tránh lỗi chuỗi "null")
+        // Chỉ chạy logic voucher nếu codeString tồn tại và khác chuỗi "null"
+        if (codeString && codeString !== 'null' && codeString !== 'undefined' && codeString.trim() !== '') {
+            const q = query(collection(db, "vouchers"), where("code", "==", codeString));
+            const vSnap = await getDocs(q);
+            
+            if (!vSnap.empty) {
+                const v = vSnap.docs[0].data();
+                if (v.type === 'percent') {
+                    disc = p * (v.value / 100);
+                } else if (v.type === 'fixed') {
+                    disc = v.value;
+                } else if (v.type === 'freeship') {
+                    disc = s; // Free ship nghĩa là giảm đúng bằng tiền ship
+                }
+            }
+        }
+
+        // Tính tổng tiền (đảm bảo không âm)
+        const finalPrice = Math.max(0, p + s - disc);
+
+        // 3. Gửi dữ liệu lên Firebase
+        const orderRef = doc(db, "orders", id);
+        await updateDoc(orderRef, {
+            printPrice: p,
+            shipPrice: s,
+            discountAmount: disc,
+            totalPrice: finalPrice,
+            status: 'pending_payment', // Cập nhật trạng thái để hiện nút thanh toán bên User
+            updatedAt: serverTimestamp()
+        });
+
+        showToast(`Đã báo giá thành công! Tổng: ${finalPrice.toLocaleString()}đ`);
+
+    } catch (error) {
+        // Nếu có lỗi, in ra console và thông báo
+        console.error("Lỗi khi cập nhật báo giá:", error);
+        showToast("Lỗi: " + error.message, "error");
+        alert("Có lỗi xảy ra, vui lòng mở F12 (Console) để xem chi tiết.");
+    }
+};
+
+        // Vouchers UI
+        function initAdminVouchers() {
+            onSnapshot(collection(db, "vouchers"), (snap) => {
+                document.getElementById('voucher-list').innerHTML = snap.docs.map(d => {
+                    const v = d.data();
+                    return `<tr class="border-b"><td class="p-4 font-bold">${v.code}</td><td class="p-4">${v.type}</td><td class="p-4">${v.value}</td><td class="p-4">${v.quantity}</td><td class="p-4 text-right"><button onclick="deleteDoc(doc(db,'vouchers','${d.id}'))" class="text-red-500"><i class="fa-solid fa-trash"></i></button></td></tr>`
+                }).join('');
+            });
+        }
+        window.handleCreateVoucher = async (e) => {
+            e.preventDefault();
+            await addDoc(collection(db,"vouchers"),{
+                code: document.getElementById('v-code').value.toUpperCase(),
+                type: document.getElementById('v-type').value,
+                value: Number(document.getElementById('v-value').value),
+                quantity: Number(document.getElementById('v-qty').value)
+            });
+            showToast("Tạo mã OK");
+            e.target.reset();
+        }
+
+        // Payment UI Helpers
+        window.openPaymentModal = (id, amt) => {
+            currentPaymentOrderId = id;
+            const content = `PS${id.slice(0,6)}`;
+            const url = `https://img.vietqr.io/image/${BANK_INFO.bin}-${BANK_INFO.accountNo}-compact.png?amount=${amt}&addInfo=${content}&accountName=${encodeURIComponent(BANK_INFO.accountName)}`;
+            document.getElementById('qr-image').src = url;
+            document.getElementById('qr-amount').innerText = new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(amt);
+            document.getElementById('qr-content').innerText = content;
+            document.getElementById('payment-modal').classList.remove('hidden');
+        }
+        window.closePaymentModal = () => document.getElementById('payment-modal').classList.add('hidden');
+        window.setPaymentMethod = (m) => {
+            paymentMethod = m;
+            document.getElementById('pay-content-transfer').classList.toggle('hidden', m !== 'transfer');
+            document.getElementById('pay-content-cod').classList.toggle('hidden', m !== 'cod');
+            document.getElementById('btn-pay-transfer').classList.toggle('text-brand-600', m === 'transfer');
+            document.getElementById('btn-pay-cod').classList.toggle('text-brand-600', m === 'cod');
+        }
+        window.confirmPayment = async () => {
+            if(currentPaymentOrderId) await updateDoc(doc(db,"orders",currentPaymentOrderId), { status: paymentMethod==='cod'?'printing':'paid', paymentMethod });
+            closePaymentModal();
+            showToast("Đã xác nhận!");
+        }
+        window.showToast = (msg, type='success') => {
+            const t = document.createElement('div');
+            t.className = `p-4 rounded shadow text-white ${type==='success'?'bg-green-500':'bg-red-500'} fade-in`;
+            t.innerText = msg;
+            document.getElementById('toast-container').appendChild(t);
+            setTimeout(() => t.remove(), 3000);
+        }
+
+    </script>
+</body>
+</html>
